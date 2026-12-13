@@ -27,8 +27,8 @@ async function convert(url) {
     const uri = `at://${parsed.handle}/app.bsky.feed.post/${parsed.rkey}`;
     const endpoint = new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread");
     endpoint.searchParams.set("uri", uri);
-    endpoint.searchParams.set("depth", "100");
-    endpoint.searchParams.set("parentHeight", "100");
+    endpoint.searchParams.set("depth", "1000");
+    endpoint.searchParams.set("parentHeight", "1000");
     const response = await fetch(endpoint);
     if (!response.ok) throw new Error("No se pudo cargar el hilo.");
     const data = await response.json();
@@ -53,38 +53,66 @@ function parseBlueskyUrl(value) {
 }
 
 function renderThread(threadView) {
-  const posts = [];
-  for (let current = threadView; current?.post; current = current.parent) {
-    posts.unshift(current.post);
+  let rootView = threadView;
+  while (rootView.parent?.post) {
+    rootView = rootView.parent;
   }
-  const rendered = new Set();
-  for (const post of posts) {
-    appendPost(post);
-    rendered.add(post.uri);
-  }
-  renderReplies(threadView);
+  const rootUri = rootView.post.uri;
+  const authorDid = rootView.post.author.did;
+  let current = rootView;
+  let postNumber = 1;
 
-  function renderReplies(view) {
-    for (const reply of view.replies ?? []) {
-      if (!reply.post || rendered.has(reply.post.uri)) continue;
-      appendPost(reply.post);
-      rendered.add(reply.post.uri);
-      renderReplies(reply);
-    }
+  while (current?.post) {
+    appendPost(current.post, postNumber++);
+    const next = (current.replies ?? [])
+      .filter((reply) => isContinuation(reply, current.post.uri, rootUri, authorDid))
+      .sort((left, right) => getCreatedAt(left.post) - getCreatedAt(right.post))[0];
+    current = next ?? null;
   }
 
-  function appendPost(post) {
+  function isContinuation(reply, parentUri, threadRootUri, did) {
+    const post = reply.post;
+    const replyRef = post?.record?.reply;
+    return post?.author?.did === did
+      && replyRef?.root?.uri === threadRootUri
+      && replyRef?.parent?.uri === parentUri;
+  }
+
+  function getCreatedAt(view) {
+    return Date.parse(view?.record?.createdAt ?? "") || 0;
+  }
+
+  function appendPost(post, number) {
+    const images = renderImages(post);
     const element = document.createElement("section");
     element.className = "post";
     element.innerHTML = `
         <div class="author">
           <strong>${escapeHtml(post.author.displayName || post.author.handle)}</strong>
           <span>@${escapeHtml(post.author.handle)}</span>
+          <span class="counter">${number}</span>
         </div>
         <p>${linkify(post.record?.text || "")}</p>
+        ${images}
         <a class="permalink" href="https://bsky.app/profile/${encodeURIComponent(post.author.handle)}/post/${post.uri.split("/").pop()}" target="_blank" rel="noreferrer">Ver en Bluesky</a>
       `;
     thread.append(element);
+  }
+
+  function renderImages(post) {
+    const embed = post.embed;
+    const images = embed?.$type === "app.bsky.embed.images#view"
+      ? embed.images
+      : embed?.$type === "app.bsky.embed.recordWithMedia#view"
+        && embed.media?.$type === "app.bsky.embed.images#view"
+        ? embed.media.images
+        : [];
+    if (!images?.length) return "";
+    return `<div class="images">${images.map((image) => `
+      <a href="${escapeHtml(image.fullsize || image.thumb)}" target="_blank" rel="noreferrer">
+        <img src="${escapeHtml(image.fullsize || image.thumb)}" alt="${escapeHtml(image.alt || "")}" loading="lazy" />
+      </a>
+    `).join("")}</div>`;
   }
 }
 

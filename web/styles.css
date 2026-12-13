@@ -20,7 +20,10 @@ button { padding: 13px 18px; color: white; background: #3366cc; border: 0; borde
 .post { background: white; border: 1px solid #e1e6ef; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px #1720330b; }
 .author { display: flex; gap: 8px; align-items: baseline; }
 .author span { color: #68758a; }
+.counter { margin-left: auto; font-size: .85rem; }
 .post p { line-height: 1.6; white-space: normal; }
+.images { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 14px 0; }
+.images img { display: block; width: 100%; max-height: 480px; object-fit: cover; border-radius: 8px; }
 a { color: #2457b8; overflow-wrap: anywhere; }
 .permalink { font-size: .9rem; }
 @media (max-width: 600px) {
