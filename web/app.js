@@ -1,0 +1,107 @@
+const form = document.querySelector("#thread-form");
+const input = document.querySelector("#post-url");
+const status = document.querySelector("#status");
+const thread = document.querySelector("#thread");
+
+const initialUrl = new URLSearchParams(window.location.search).get("url");
+if (initialUrl) {
+  input.value = initialUrl;
+  void convert(initialUrl);
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void convert(input.value);
+});
+
+async function convert(url) {
+  const parsed = parseBlueskyUrl(url);
+  if (!parsed) {
+    showError("Introduce una URL válida de un post de Bluesky.");
+    return;
+  }
+
+  status.textContent = "Cargando hilo…";
+  thread.replaceChildren();
+  try {
+    const uri = `at://${parsed.handle}/app.bsky.feed.post/${parsed.rkey}`;
+    const endpoint = new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread");
+    endpoint.searchParams.set("uri", uri);
+    endpoint.searchParams.set("depth", "100");
+    endpoint.searchParams.set("parentHeight", "100");
+    const response = await fetch(endpoint);
+    if (!response.ok) throw new Error("No se pudo cargar el hilo.");
+    const data = await response.json();
+    if (!data.thread?.post) throw new Error("No se encontró ese post.");
+    renderThread(data.thread);
+    status.textContent = "";
+    window.history.replaceState({}, "", `${window.location.pathname}?url=${encodeURIComponent(url)}`);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function parseBlueskyUrl(value) {
+  try {
+    const url = new URL(value.trim());
+    if (!["bsky.app", "www.bsky.app", "staging.bsky.app"].includes(url.hostname)) return null;
+    const match = url.pathname.match(/^\/profile\/([^/]+)\/post\/([A-Za-z0-9]+)$/);
+    return match ? { handle: match[1], rkey: match[2] } : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderThread(threadView) {
+  const posts = [];
+  for (let current = threadView; current?.post; current = current.parent) {
+    posts.unshift(current.post);
+  }
+  const rendered = new Set();
+  for (const post of posts) {
+    appendPost(post);
+    rendered.add(post.uri);
+  }
+  renderReplies(threadView);
+
+  function renderReplies(view) {
+    for (const reply of view.replies ?? []) {
+      if (!reply.post || rendered.has(reply.post.uri)) continue;
+      appendPost(reply.post);
+      rendered.add(reply.post.uri);
+      renderReplies(reply);
+    }
+  }
+
+  function appendPost(post) {
+    const element = document.createElement("section");
+    element.className = "post";
+    element.innerHTML = `
+        <div class="author">
+          <strong>${escapeHtml(post.author.displayName || post.author.handle)}</strong>
+          <span>@${escapeHtml(post.author.handle)}</span>
+        </div>
+        <p>${linkify(post.record?.text || "")}</p>
+        <a class="permalink" href="https://bsky.app/profile/${encodeURIComponent(post.author.handle)}/post/${post.uri.split("/").pop()}" target="_blank" rel="noreferrer">Ver en Bluesky</a>
+      `;
+    thread.append(element);
+  }
+}
+
+function linkify(text) {
+  return escapeHtml(text).replace(
+    /(https?:\/\/[^\s<]+)/g,
+    '<a href="$1" target="_blank" rel="noreferrer">$1</a>',
+  ).replace(/\n/g, "<br />");
+}
+
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;",
+  }[character]));
+}
+
+function showError(message) {
+  status.textContent = message;
+  status.className = "status error";
+}

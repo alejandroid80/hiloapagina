@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hilo a Página</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <p class="eyebrow">HILO A PÁGINA</p>
+        <h1>Un hilo de Bluesky, una página legible.</h1>
+        <p class="intro">Pega un enlace de Bluesky o abre esta página desde una mención del bot.</p>
+      </header>
+      <form id="thread-form">
+        <label for="post-url">URL del post o hilo</label>
+        <div class="form-row">
+          <input id="post-url" type="url" required placeholder="https://bsky.app/profile/.../post/..." />
+          <button type="submit">Convertir</button>
+        </div>
+      </form>
+      <p id="status" class="status" role="status"></p>
+      <article id="thread" class="thread"></article>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
