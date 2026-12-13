@@ -22,8 +22,10 @@ function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem("theme", theme);
   const dark = theme === "dark";
-  themeToggle.textContent = dark ? "Modo claro" : "Modo oscuro";
-  themeToggle.setAttribute("aria-label", dark ? "Activar modo claro" : "Activar modo oscuro");
+  const label = dark ? "Activar modo claro" : "Activar modo oscuro";
+  themeToggle.textContent = dark ? "☀" : "☾";
+  themeToggle.setAttribute("aria-label", label);
+  themeToggle.title = label;
 }
 
 form.addEventListener("submit", (event) => {
