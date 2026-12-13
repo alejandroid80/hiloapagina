@@ -1,0 +1,14 @@
+services:
+  hiloapagina:
+    build: .
+    container_name: hiloapagina
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "3000:3000"
+    volumes:
+      - hiloapagina-state:/app/data
+
+volumes:
+  hiloapagina-state:

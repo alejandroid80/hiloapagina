@@ -44,3 +44,14 @@ docker run -d \
 ```
 
 El volumen es importante: conserva la deduplicación entre reinicios. No publiques `.env` ni el App Password en el repositorio.
+
+## Desplegar en un VPS
+
+En el VPS, instala Docker y Docker Compose, clona este repositorio y crea `.env` a partir de `.env.example`. Configura `VIEWER_URL` con la URL pública del visor y ejecuta:
+
+```bash
+docker compose up -d --build
+docker compose logs -f
+```
+
+El bot y el visor quedarán reiniciándose automáticamente si el proceso o el servidor se reinician. Para usar un dominio con HTTPS, coloca un proxy inverso como Caddy o Nginx delante del puerto `3000`.
