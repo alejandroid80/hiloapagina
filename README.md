@@ -3,7 +3,7 @@
 Este bot responde a las menciones de `@hiloapagina.social` con un enlace de este formato:
 
 ```text
-https://alejandroid80.github.io/hiloapagina/thread2page/?url=https%3A%2F%2Fbsky.app%2Fprofile%2F...%2Fpost%2F...
+https://alejandroid80.github.io/hiloapagina/?url=https%3A%2F%2Fbsky.app%2Fprofile%2F...%2Fpost%2F...
 ```
 
 La respuesta se publica como reply al post que contiene la mención. El estado de notificaciones procesadas se guarda en `data/state.json` para no responder dos veces si el proceso se reinicia.

@@ -18,8 +18,8 @@ const password = requiredEnv("BLUESKY_APP_PASSWORD");
 const pollIntervalMs = positiveIntegerEnv("POLL_INTERVAL_MS", 30_000);
 const stateFile = process.env.STATE_FILE ?? "./data/state.json";
 const port = positiveIntegerEnv("PORT", 3000);
-const thread2PageUrl =
-  process.env.THREAD_VIEWER_URL ?? `http://localhost:${port}/thread2page`;
+const viewerUrl =
+  process.env.VIEWER_URL ?? `http://localhost:${port}/hiloapagina`;
 const webDirectory = fileURLToPath(new URL("../web/", import.meta.url));
 
 type State = {
@@ -83,10 +83,10 @@ async function replyToMention(
   }
 
   const mentionedPost = mention.data.thread.post;
-  const postUrl = toPostUrl(mentionedPost);
-  const link = `${thread2PageUrl}?url=${encodeURIComponent(postUrl)}`;
-  const replyText = `Aquí tienes el hilo convertido en una página legible:\n${link}`;
   const root = findRoot(mention.data.thread);
+  const postUrl = toPostUrl(root.post);
+  const link = `${viewerUrl}?url=${encodeURIComponent(postUrl)}`;
+  const replyText = `Aquí tienes el hilo convertido en una página legible:\n${link}`;
   const richText = new RichText({ text: replyText });
   await richText.detectFacets(agent);
 
@@ -187,7 +187,7 @@ function startWebServer(): void {
       request.url ?? "/",
       `http://${request.headers.host ?? "localhost"}`,
     ).pathname;
-    const fileName = requestPath === "/thread2page" ? "index.html" : requestPath;
+    const fileName = requestPath === "/hiloapagina" ? "index.html" : requestPath;
     const filePath = fileName === "index.html"
       ? `${webDirectory}index.html`
       : `${webDirectory}${fileName.replace(/^\/+/, "")}`;
@@ -219,6 +219,6 @@ function startWebServer(): void {
   });
 
   server.listen(port, () => {
-    console.log(`Visor de hilos disponible en http://localhost:${port}/thread2page`);
+    console.log(`Visor de hilos disponible en http://localhost:${port}/hiloapagina`);
   });
 }
