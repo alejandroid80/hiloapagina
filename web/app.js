@@ -59,16 +59,17 @@ function renderThread(threadView) {
   }
   const rootUri = rootView.post.uri;
   const authorDid = rootView.post.author.did;
+  const posts = [];
   let current = rootView;
-  let postNumber = 1;
 
   while (current?.post) {
-    appendPost(current.post, postNumber++);
+    posts.push(current.post);
     const next = (current.replies ?? [])
       .filter((reply) => isContinuation(reply, current.post.uri, rootUri, authorDid))
       .sort((left, right) => getCreatedAt(left.post) - getCreatedAt(right.post))[0];
     current = next ?? null;
   }
+  posts.forEach((post, index) => appendPost(post, index + 1, posts.length));
 
   function isContinuation(reply, parentUri, threadRootUri, did) {
     const post = reply.post;
@@ -82,7 +83,7 @@ function renderThread(threadView) {
     return Date.parse(view?.record?.createdAt ?? "") || 0;
   }
 
-  function appendPost(post, number) {
+  function appendPost(post, number, total) {
     const images = renderImages(post);
     const element = document.createElement("section");
     element.className = "post";
@@ -90,7 +91,7 @@ function renderThread(threadView) {
         <div class="author">
           <strong>${escapeHtml(post.author.displayName || post.author.handle)}</strong>
           <span>@${escapeHtml(post.author.handle)}</span>
-          <span class="counter">${number}</span>
+          <span class="counter">${number}/${total}</span>
         </div>
         <p>${linkify(post.record?.text || "")}</p>
         ${images}
