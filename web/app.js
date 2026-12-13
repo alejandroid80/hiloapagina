@@ -33,7 +33,7 @@ async function convert(url) {
     if (!response.ok) throw new Error("No se pudo cargar el hilo.");
     const data = await response.json();
     if (!data.thread?.post) throw new Error("No se encontró ese post.");
-    renderThread(data.thread);
+    await renderThread(data.thread);
     status.textContent = "";
     window.history.replaceState({}, "", `${window.location.pathname}?url=${encodeURIComponent(url)}`);
   } catch (error) {
@@ -52,35 +52,50 @@ function parseBlueskyUrl(value) {
   }
 }
 
-function renderThread(threadView) {
+async function renderThread(threadView) {
   let rootView = threadView;
   while (rootView.parent?.post) {
     rootView = rootView.parent;
   }
   const rootUri = rootView.post.uri;
   const authorDid = rootView.post.author.did;
-  const posts = [];
-  let current = rootView;
-
-  while (current?.post) {
-    posts.push(current.post);
-    const next = (current.replies ?? [])
-      .filter((reply) => isContinuation(reply, current.post.uri, rootUri, authorDid))
-      .sort((left, right) => getCreatedAt(left.post) - getCreatedAt(right.post))[0];
-    current = next ?? null;
-  }
+  const posts = await loadAuthorThread(rootView.post, rootUri, authorDid);
   posts.forEach((post, index) => appendPost(post, index + 1, posts.length));
 
-  function isContinuation(reply, parentUri, threadRootUri, did) {
-    const post = reply.post;
-    const replyRef = post?.record?.reply;
-    return post?.author?.did === did
-      && replyRef?.root?.uri === threadRootUri
-      && replyRef?.parent?.uri === parentUri;
+  async function loadAuthorThread(rootPost, threadRootUri, did) {
+    const postsByUri = new Map([[threadRootUri, rootPost]]);
+    let cursor;
+
+    for (let page = 0; page < 20; page += 1) {
+      const endpoint = new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed");
+      endpoint.searchParams.set("actor", did);
+      endpoint.searchParams.set("filter", "posts_with_replies");
+      endpoint.searchParams.set("limit", "100");
+      if (cursor) endpoint.searchParams.set("cursor", cursor);
+
+      const response = await fetch(endpoint);
+      if (!response.ok) throw new Error("No se pudo cargar todo el hilo.");
+      const data = await response.json();
+
+      for (const item of data.feed ?? []) {
+        const post = item.post;
+        const replyRoot = post?.record?.reply?.root?.uri;
+        if (post?.uri === threadRootUri || (post?.author?.did === did && replyRoot === threadRootUri)) {
+          postsByUri.set(post.uri, post);
+        }
+      }
+
+      cursor = data.cursor;
+      if (!cursor || data.feed?.length === 0) break;
+    }
+
+    return [...postsByUri.values()].sort(
+      (left, right) => getCreatedAt(left) - getCreatedAt(right),
+    );
   }
 
-  function getCreatedAt(view) {
-    return Date.parse(view?.record?.createdAt ?? "") || 0;
+  function getCreatedAt(post) {
+    return Date.parse(post?.record?.createdAt ?? "") || 0;
   }
 
   function appendPost(post, number, total) {
