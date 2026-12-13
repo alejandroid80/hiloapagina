@@ -2,11 +2,28 @@ const form = document.querySelector("#thread-form");
 const input = document.querySelector("#post-url");
 const status = document.querySelector("#status");
 const thread = document.querySelector("#thread");
+const themeToggle = document.querySelector("#theme-toggle");
 
 const initialUrl = new URLSearchParams(window.location.search).get("url");
+const savedTheme = localStorage.getItem("theme");
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+setTheme(savedTheme ?? (prefersDark ? "dark" : "light"));
+
+themeToggle.addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+});
+
 if (initialUrl) {
   input.value = initialUrl;
   void convert(initialUrl);
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("theme", theme);
+  const dark = theme === "dark";
+  themeToggle.textContent = dark ? "Modo claro" : "Modo oscuro";
+  themeToggle.setAttribute("aria-label", dark ? "Activar modo claro" : "Activar modo oscuro");
 }
 
 form.addEventListener("submit", (event) => {
